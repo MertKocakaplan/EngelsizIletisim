@@ -63,7 +63,7 @@ function App() {
 
     try {
       const response = await axios.post(
-        `https://texttospeech.googleapis.com/v1/text:synthesize?key=${process.env.REACT_APP_GOOGLE_API_KEY}`,
+        `https://texttospeech.googleapis.com/v1/text:synthesize?key=${import.meta.env.VITE_GOOGLE_API_KEY}`,
         {
           input: { text: textToSpeak },
           voice: { languageCode: langCode, ssmlGender: "NEUTRAL" },
@@ -91,7 +91,7 @@ function App() {
 
     try {
       const response = await axios.post(
-        `https://translation.googleapis.com/language/translate/v2?key=${process.env.REACT_APP_GOOGLE_API_KEY}`,
+        `https://translation.googleapis.com/language/translate/v2?key=${import.meta.env.VITE_GOOGLE_API_KEY}`,
         {
           q: inputText,
           target: targetLanguage,
