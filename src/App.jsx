@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "./App.css";
 import { LANGUAGES, TARGET_LANGUAGES } from "./languages";
@@ -8,6 +8,7 @@ function App() {
   const [communicationText, setCommunicationText] = useState("");
   const [translationSourceText, setTranslationSourceText] = useState("");
   const [translatedText, setTranslatedText] = useState("");
+  const [translationError, setTranslationError] = useState("");
   const [language, setLanguage] = useState("tr-TR");
   const [targetLanguage, setTargetLanguage] = useState("en");
   const [speed, setSpeed] = useState(1);
@@ -19,7 +20,6 @@ function App() {
   const handleQuickResponse = (response) => {
     setCommunicationText(response);
     setTranslationSourceText(response);
-    handleTranslate(response);
   };
 
   const handleSpeechToText = (target) => {
@@ -39,8 +39,7 @@ function App() {
     recognition.onresult = (event) => {
       const transcript = event.results[0][0].transcript;
       if (target === "translation") {
-        setTranslationSourceText(transcript);
-        handleTranslate(transcript); // Sesli yazma sonrası çeviri
+        setTranslationSourceText(transcript); // Çeviri aşağıdaki effect ile yapılır
       } else {
         setCommunicationText(transcript);
       }
@@ -83,30 +82,44 @@ function App() {
     }
   };
 
-  const handleTranslate = async (inputText) => {
-    if (!inputText) {
-      alert("Lütfen bir metin girin!");
+  // Yazma durduktan kısa süre sonra çevir: her tuş vuruşunda istek gönderme,
+  // boş metinde uyarı gösterme, hedef dil değişince yeniden çevir.
+  useEffect(() => {
+    const text = translationSourceText.trim();
+    if (!text) {
+      setTranslatedText("");
+      setTranslationError("");
       return;
     }
 
-    try {
-      const response = await axios.post(
-        `https://translation.googleapis.com/language/translate/v2?key=${import.meta.env.VITE_GOOGLE_API_KEY}`,
-        {
-          q: inputText,
-          target: targetLanguage,
-        }
-      );
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const response = await axios.post(
+          `https://translation.googleapis.com/language/translate/v2?key=${import.meta.env.VITE_GOOGLE_API_KEY}`,
+          {
+            q: text,
+            target: targetLanguage,
+            format: "text", // HTML kaçışı olmadan düz metin (ör. ' yerine &#39; gelmesin)
+          }
+        );
+        if (cancelled) return;
+        setTranslatedText(response.data.data.translations[0].translatedText);
+        setTranslationError("");
+      } catch (error) {
+        if (cancelled) return;
+        setTranslationError("Çeviri sırasında bir hata oluştu.");
+      }
+    }, 600);
 
-      const translated = response.data.data.translations[0].translatedText;
-      setTranslatedText(translated);
-    } catch (error) {
-      alert("Çeviri sırasında bir hata oluştu!");
-    }
-  };
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [translationSourceText, targetLanguage]);
 
   return (
-    <div className="App">
+    <div className={`App ${menuOpen ? "menu-is-open" : ""}`}>
       {/* Hızlı Cümleler Menüsü */}
       <div className={`side-menu ${menuOpen ? "open" : "closed"}`}>
         <div className="quick-responses">
@@ -152,6 +165,30 @@ function App() {
               ))}
             </select>
           </label>
+          <label>
+            Hız:
+            <input
+              type="range"
+              min="0.5"
+              max="2"
+              step="0.1"
+              value={speed}
+              onChange={(e) => setSpeed(Number(e.target.value))}
+            />
+            {speed.toFixed(1)}x
+          </label>
+          <label>
+            Ses:
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.1"
+              value={volume}
+              onChange={(e) => setVolume(Number(e.target.value))}
+            />
+            %{Math.round(volume * 100)}
+          </label>
         </div>
         <div className="buttons">
           <button onClick={() => handleSpeechToText("communication")}>
@@ -170,10 +207,7 @@ function App() {
           <textarea
             placeholder="Kaynak metni buraya girin..."
             value={translationSourceText}
-            onChange={(e) => {
-              setTranslationSourceText(e.target.value);
-              handleTranslate(e.target.value);
-            }}
+            onChange={(e) => setTranslationSourceText(e.target.value)}
           ></textarea>
           <textarea
             placeholder="Çevrilen metin burada görünecek..."
@@ -181,6 +215,11 @@ function App() {
             readOnly
           ></textarea>
         </div>
+        {translationError && (
+          <p className="error-message" role="alert">
+            {translationError}
+          </p>
+        )}
         <div className="controls">
           <label>
             Kaynak Dil:

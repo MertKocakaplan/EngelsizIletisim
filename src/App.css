@@ -10,6 +10,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  transition: padding-left 0.3s ease-in-out;
 }
 
 
@@ -235,4 +236,21 @@ button:disabled {
 
 .toggle-mode-button:hover {
   background-color: #0056b3;
+}
+
+label input[type="range"] {
+  margin-right: 8px;
+}
+
+.error-message {
+  color: #ff8a80;
+  font-size: 14px;
+  margin: 0 0 15px;
+}
+
+/* Geniş ekranda açık menü içeriğin üstüne binmesin */
+@media (min-width: 768px) {
+  .App.menu-is-open {
+    padding-left: 250px;
+  }
 }
